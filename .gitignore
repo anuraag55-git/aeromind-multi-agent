@@ -27,8 +27,6 @@ wheels/
 MANIFEST
 
 # PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
 
@@ -48,6 +46,7 @@ coverage.xml
 *.cover
 *.py,cover
 .hypothesis/
+.pytest_cache/
 
 # Translations
 *.mo
@@ -112,3 +111,7 @@ profiler.log
 
 # Pyright type checker
 .pyright/
+
+# AeroMind local runtime data
+src/app/data/chroma_db/
+src/app/data/sessions.json

@@ -1,83 +1,151 @@
-# Multi-agent AI sample with Azure Cosmos DB
+# AeroMind — Multi-Agent Autonomous Inspection Intelligence
 
-A sample personal shopping AI Chatbot that can help with product enquiries, making sales, and refunding orders by transferring to different agents for those tasks.
+A portfolio project demonstrating a **simulated** multi-agent AI system for autonomous drone/site inspection, built with LangGraph and local RAG.
 
-Features:
-- **Multi-agent**: [LangGraph](https://www.langchain.com/langgraph) to orchestrate multi-agent interactions with [Azure OpenAI](https://learn.microsoft.com/azure/ai-services/openai/overview) API calls.
-- **Transactional data management**: planet scale [Azure Cosmos DB database service](https://learn.microsoft.com/azure/cosmos-db/introduction) to store transactional user and product operational data.
-- **Persistent Memory**: save chat memory and agent state using the native LangGraph [checkpoint implementation for Azure Cosmos DB](https://pypi.org/project/langgraph-checkpoint-cosmosdb/).
-- **Multi-tenant session storage**: [Hierarchical Partitioning](https://learn.microsoft.com/azure/cosmos-db/hierarchical-partition-keys) is used to manage each user session (this can be adapted for multi-tenancy). 
-- **Retrieval Augmented Generation (RAG)**: [vector search](https://learn.microsoft.com/azure/cosmos-db/nosql/vector-search) in Azure Cosmos DB with powerful [DiskANN index](https://www.microsoft.com/en-us/research/publication/diskann-fast-accurate-billion-point-nearest-neighbor-search-on-a-single-node/?msockid=091c323873cd6bd6392120ac72e46a98) to serve product enquiries from the same database.
-- **Gradio UI**: [Gradio](https://www.gradio.app/) to provide a simple UI ChatBot for the end-user.
+> **Important:** This is a **simulated** inspection system. It does **not** control real drones or hardware.
 
-## Backend agent activity
+## Acknowledgement
 
-Run as an interactive session to see the agent handoffs in action...
-
-![Demo](./media/demo-cli.gif)
-
-## Front-end AI chat bot
-
-Run the AI chat bot for the end-user experience...
-
-![Demo](./media/demo-chatbot.gif)
+The multi-agent orchestration architecture was initially adapted from the [Azure Cosmos DB LangGraph multi-agent sample](https://github.com/AzureCosmosDB/multi-agent-langgraph) (MIT License, Copyright Microsoft Corporation). AeroMind substantially adapts that pattern into an autonomous inspection domain with local RAG, simulated drone tools, and a safety layer.
 
 ## Overview
 
-The personal shopper example includes four main agents to handle various customer service requests:
+AeroMind routes operator requests through specialized agents that collaborate via LangGraph handoffs:
 
-1. **Triage Agent**: Determines the type of request and transfers to the appropriate agent.
-2. **Product Agent**: Answers customer queries from the products container using [Retrieval Augmented Generation (RAG)](https://learn.microsoft.com/azure/cosmos-db/gen-ai/rag).
-2. **Refund Agent**: Manages customer refunds, requiring both user ID and item ID to initiate a refund.
-3. **Sales Agent**: Handles actions related to placing orders, requiring both user ID and product ID to complete a purchase.
+```
+Operator
+   ↓
+Mission Router Agent
+   ├── Knowledge Agent  → RAG over inspection/safety documents (Chroma)
+   ├── Vision Agent     → Mock image analysis (placeholder VLM)
+   ├── Mission Agent    → Simulated drone/inspection tools
+   └── Safety Agent     → Validates actions, blocks unsafe ops, RTH fallback
+   ↓
+Final response
+```
 
-## Prerequisites
+## Agents
 
-- [Azure Cosmos DB account](https://learn.microsoft.com/azure/cosmos-db/create-cosmosdb-resources-portal) - ensure the [vector search](https://learn.microsoft.com/azure/cosmos-db/nosql/vector-search) feature is enabled.
-- [Azure OpenAI API key](https://learn.microsoft.com/azure/ai-services/openai/overview) and endpoint.
-- [Azure OpenAI Embedding Deployment ID](https://learn.microsoft.com/azure/ai-services/openai/overview) for the RAG model.
+| Agent | Role |
+|-------|------|
+| **Mission Router** | Classifies intent and transfers to the right specialist |
+| **Knowledge** | Answers procedural/safety questions via RAG |
+| **Vision** | Analyzes inspection images (mock analyzer in local demo) |
+| **Mission** | Executes simulated drone operations (status, missions, waypoints, RTH) |
+| **Safety** | Validates proposed actions, enforces battery limits, alerts operator |
+
+## RAG Pipeline
+
+```
+Markdown docs (src/app/data/knowledge/)
+   → chunking (RecursiveCharacterTextSplitter)
+   → embeddings (OpenAI API or local HuggingFace fallback)
+   → Chroma vector store (src/app/data/chroma_db/)
+   → similarity search
+   → retrieved context → LLM
+```
+
+Knowledge topics: drone inspection procedures, battery safety, RTH, obstacle handling, inspection safety, operator approval.
+
+## Simulated Tools
+
+| Tool | Description |
+|------|-------------|
+| `get_drone_status` | Current drone/mission state |
+| `get_battery_level` | Battery % and status |
+| `get_drone_location` | Simulated GPS/site |
+| `search_inspection_knowledge` | RAG retrieval |
+| `create_inspection_mission` | Start simulated mission |
+| `set_waypoint` | Add mission waypoint |
+| `capture_inspection_image` | Simulated image capture |
+| `initiate_return_to_home` | Simulated RTH |
+| `abort_mission` | Abort active mission |
+| `alert_operator` | Operator alert |
+
+## Safety Architecture
+
+- Battery **critical** (<15%): all mission actions rejected; RTH recommended
+- Battery **low** (<25%): new missions blocked or require operator approval
+- Low-altitude waypoints (<15m): require operator approval via LangGraph `interrupt`
+- Safety Agent validates actions before high-risk operations
+
+## Memory
+
+- **LangGraph checkpointing:** `MemorySaver` persists conversation state per `thread_id`
+- **Session store:** `src/app/data/sessions.json` tracks drone ID, mission, status, active agent, battery
 
 ## Setup
 
-Clone the repository:
+### Prerequisites
 
-```shell
-git clone https://github.com/AzureCosmosDB/multi-agent-langgraph
-cd multi-agent-langgraph
+- Python 3.10+
+- An OpenAI-compatible LLM API key (OpenAI, Azure OpenAI, Ollama, etc.)
+
+### Install
+
+```bash
+pip install -r src/app/requirements.txt
 ```
 
-Install dependencies:
+### Environment Variables
 
-```shell
-pip install -r src/app/requirements.txt 
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `LLM_API_KEY` or `OPENAI_API_KEY` | Yes (for chat) | — | API key for the LLM |
+| `LLM_API_BASE` | No | — | OpenAI-compatible base URL (e.g. `http://localhost:11434/v1` for Ollama) |
+| `LLM_MODEL` | No | `gpt-4o-mini` | Chat model deployment name |
+| `EMBEDDING_MODEL` | No | `text-embedding-3-small` | Embedding model (if using API key) |
+
+If no embedding API key is set, RAG uses a **local keyword fallback** (no cloud required for retrieval tests). With an API key, Chroma vector search is used.
+
+### Run
+
+**Gradio UI (recommended):**
+
+```bash
+cd src/app
+python ai_chat_bot.py
 ```
 
-Ensure you have the following environment variables set:
-```shell
-COSMOSDB_ENDPOINT=your_cosmosdb_account_uri
-COSMOSDB_KEY=your_cosmosdb_account_key
-AZURE_OPENAI_API_KEY=your_azure_openai_api_key
-AZURE_OPENAI_ENDPOINT=your_azure_openai_endpoint
-AZURE_OPENAI_EMBEDDINGDEPLOYMENTID=your_azure_openai_embeddingdeploymentid
+**CLI interactive mode:**
+
+```bash
+cd src/app
+python multi_agent_service.py
 ```
 
-Once you have installed dependencies, run azure_cosmos_db.py to create the required Cosmos DB containers and load the sample data.
-**Note**: Ensure that you have enabled both vector search capability in your Cosmos DB account. Please wait at least 10 minutes after enabling this feature before running the sample code.
-**Note**: The Products container is initially created with 10000 RUs for faster loading of 1000 products. If you are using a free tier account, you may need to reduce the RUs to avoid exceeding the free tier limit. You can also reduce the RUs after the initial data load to avoid excessive charges.
+### Tests
 
-```shell
-python src/app/azure_cosmos_db.py
+```bash
+pytest tests/ -v
 ```
 
-Then run the chat bot code below and click on url provided in the output:
+## Example Queries
 
-```shell
-python src/app/ai_chat_bot.py
-```
+- *"Inspect the north warehouse roof."*
+- *"What is the current drone battery?"*
+- *"Create an inspection mission for the warehouse."*
+- *"What are the return-to-home procedures?"*
+- *"Is it safe to continue the mission?"*
+- *"Return the drone to base."*
+- *"Analyze the image at path/to/roof.jpg"* (mock vision)
 
-To see the agent transfers, you can also run as an interactive CLI session using:
-    
-```shell
-python3 src/app/multi_agent_service.py
-```
+## Limitations
 
+- **No real drone control** — all tools are in-memory simulation
+- **Mock vision** — `vision.py` uses filename heuristics, not a real VLM
+- **LLM required** — agent routing and responses need an external LLM API
+- **In-memory checkpoints** — conversation state is not persisted across process restarts (session JSON persists mission state only)
+- **Single drone** — one simulated drone per session
+
+## Technologies
+
+- [LangGraph](https://www.langchain.com/langgraph) — multi-agent orchestration
+- [LangChain](https://www.langchain.com/) — tools, embeddings, document loading
+- [Chroma](https://www.trychroma.com/) — local vector store
+- [Gradio](https://www.gradio.app/) — operator chat UI
+- OpenAI-compatible LLM APIs
+
+## License
+
+See [LICENSE.md](LICENSE.md) (MIT License, Copyright Microsoft Corporation).
