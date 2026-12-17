@@ -1,151 +1,194 @@
-# AeroMind — Multi-Agent Autonomous Inspection Intelligence
+<div align="center">
 
-A portfolio project demonstrating a **simulated** multi-agent AI system for autonomous drone/site inspection, built with LangGraph and local RAG.
+# AeroMind
+### Multi-Agent Autonomous Inspection Intelligence
 
-> **Important:** This is a **simulated** inspection system. It does **not** control real drones or hardware.
+**A simulated drone/site-inspection assistant built with LangGraph and local Retrieval-Augmented Generation (RAG).**
 
-## Acknowledgement
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-2563EB?style=for-the-badge)
+![LangChain](https://img.shields.io/badge/LangChain-RAG-1C3C3C?style=for-the-badge)
+![Chroma](https://img.shields.io/badge/Chroma-Vector%20Store-6A5ACD?style=for-the-badge)
+![Gradio](https://img.shields.io/badge/Gradio-UI-F97316?style=for-the-badge)
 
-The multi-agent orchestration architecture was initially adapted from the [Azure Cosmos DB LangGraph multi-agent sample](https://github.com/AzureCosmosDB/multi-agent-langgraph) (MIT License, Copyright Microsoft Corporation). AeroMind substantially adapts that pattern into an autonomous inspection domain with local RAG, simulated drone tools, and a safety layer.
+</div>
+
+> **Simulation disclaimer:** AeroMind does not control real drones or hardware. Drone status, locations, missions, waypoints and operational actions are simulated.
 
 ## Overview
 
-AeroMind routes operator requests through specialized agents that collaborate via LangGraph handoffs:
+AeroMind is a portfolio project demonstrating how specialised AI agents can collaborate on inspection workflows. LangGraph routes an operator's request to agents responsible for knowledge retrieval, visual analysis, mission simulation and safety validation.
 
+The system combines multi-agent orchestration with a local RAG pipeline over inspection and safety documents.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    U[Operator request] --> R[Mission Router]
+    R --> K[Knowledge Agent]
+    R --> V[Vision Agent]
+    R --> M[Mission Agent]
+    R --> S[Safety Agent]
+    K --> DB[(Chroma / RAG)]
+    V --> MOCK[Mock image analyser]
+    M --> SIM[Simulated drone tools]
+    S --> CHECK[Safety validation]
+    K --> OUT[Final response]
+    V --> OUT
+    M --> OUT
+    S --> OUT
 ```
-Operator
-   ↓
-Mission Router Agent
-   ├── Knowledge Agent  → RAG over inspection/safety documents (Chroma)
-   ├── Vision Agent     → Mock image analysis (placeholder VLM)
-   ├── Mission Agent    → Simulated drone/inspection tools
-   └── Safety Agent     → Validates actions, blocks unsafe ops, RTH fallback
-   ↓
-Final response
-```
 
-## Agents
+## Specialist Agents
 
-| Agent | Role |
-|-------|------|
-| **Mission Router** | Classifies intent and transfers to the right specialist |
-| **Knowledge** | Answers procedural/safety questions via RAG |
-| **Vision** | Analyzes inspection images (mock analyzer in local demo) |
-| **Mission** | Executes simulated drone operations (status, missions, waypoints, RTH) |
-| **Safety** | Validates proposed actions, enforces battery limits, alerts operator |
+| Agent | Responsibility |
+|---|---|
+| Mission Router | Classifies the request and hands it to a specialist |
+| Knowledge Agent | Retrieves inspection and safety guidance through RAG |
+| Vision Agent | Performs mock image analysis in the local demo |
+| Mission Agent | Uses simulated drone status, mission and waypoint tools |
+| Safety Agent | Checks proposed operations, battery thresholds and approval requirements |
 
 ## RAG Pipeline
 
+```mermaid
+flowchart LR
+    A[Inspection and safety documents] --> B[Text chunking]
+    B --> C[Embeddings]
+    C --> D[(Chroma vector store)]
+    D --> E[Similarity retrieval]
+    E --> F[Context for Knowledge Agent]
 ```
-Markdown docs (src/app/data/knowledge/)
-   → chunking (RecursiveCharacterTextSplitter)
-   → embeddings (OpenAI API or local HuggingFace fallback)
-   → Chroma vector store (src/app/data/chroma_db/)
-   → similarity search
-   → retrieved context → LLM
-```
 
-Knowledge topics: drone inspection procedures, battery safety, RTH, obstacle handling, inspection safety, operator approval.
+The knowledge collection covers inspection procedures, battery safety, return-to-home (RTH), obstacle handling and operator approval. When an embedding API key is unavailable, the project can use its local keyword fallback for retrieval tests.
 
-## Simulated Tools
+## Simulated Drone Tools
 
-| Tool | Description |
-|------|-------------|
-| `get_drone_status` | Current drone/mission state |
-| `get_battery_level` | Battery % and status |
-| `get_drone_location` | Simulated GPS/site |
-| `search_inspection_knowledge` | RAG retrieval |
-| `create_inspection_mission` | Start simulated mission |
-| `set_waypoint` | Add mission waypoint |
-| `capture_inspection_image` | Simulated image capture |
-| `initiate_return_to_home` | Simulated RTH |
-| `abort_mission` | Abort active mission |
-| `alert_operator` | Operator alert |
+| Tool | Purpose |
+|---|---|
+| `get_drone_status` | Read simulated drone and mission state |
+| `get_battery_level` | Read simulated battery status |
+| `get_drone_location` | Read simulated site/location |
+| `search_inspection_knowledge` | Retrieve relevant RAG content |
+| `create_inspection_mission` | Create a simulated inspection mission |
+| `set_waypoint` | Add a simulated mission waypoint |
+| `capture_inspection_image` | Simulate image capture |
+| `initiate_return_to_home` | Simulate return-to-home |
+| `abort_mission` | Abort a simulated mission |
+| `alert_operator` | Issue an operator alert |
 
-## Safety Architecture
+## Safety Design
 
-- Battery **critical** (<15%): all mission actions rejected; RTH recommended
-- Battery **low** (<25%): new missions blocked or require operator approval
-- Low-altitude waypoints (<15m): require operator approval via LangGraph `interrupt`
-- Safety Agent validates actions before high-risk operations
+- Critical battery below 15%: mission actions are rejected and return-to-home is recommended.
+- Low battery below 25%: new missions are blocked or require operator approval.
+- Low-altitude waypoints below 15 metres: operator approval is required through LangGraph interrupt handling.
+- The Safety Agent validates proposed actions before higher-risk operations.
 
-## Memory
+These rules apply to the simulated environment and should not be interpreted as certified aviation safety controls.
 
-- **LangGraph checkpointing:** `MemorySaver` persists conversation state per `thread_id`
-- **Session store:** `src/app/data/sessions.json` tracks drone ID, mission, status, active agent, battery
+## Memory and State
 
-## Setup
+- LangGraph `MemorySaver` checkpoints conversation state by `thread_id`.
+- A session store at `src/app/data/sessions.json` tracks simulated drone and mission state.
+- The documented in-memory checkpoint state does not persist across process restarts; session JSON is used for mission state.
+
+## Getting Started
 
 ### Prerequisites
 
-- Python 3.10+
-- An OpenAI-compatible LLM API key (OpenAI, Azure OpenAI, Ollama, etc.)
+- Python 3.10 or later
+- pip
+- An OpenAI-compatible LLM API key for chat and agent routing
+- Optional embedding API access; local keyword fallback is available for retrieval tests
 
-### Install
+### 1. Clone
+
+```bash
+git clone https://github.com/anuraag55-git/aeromind-multi-agent.git
+cd aeromind-multi-agent
+```
+
+### 2. Install dependencies
 
 ```bash
 pip install -r src/app/requirements.txt
 ```
 
-### Environment Variables
+### 3. Configure environment variables
 
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `LLM_API_KEY` or `OPENAI_API_KEY` | Yes (for chat) | — | API key for the LLM |
-| `LLM_API_BASE` | No | — | OpenAI-compatible base URL (e.g. `http://localhost:11434/v1` for Ollama) |
-| `LLM_MODEL` | No | `gpt-4o-mini` | Chat model deployment name |
-| `EMBEDDING_MODEL` | No | `text-embedding-3-small` | Embedding model (if using API key) |
+Set the variables required by your selected LLM provider:
 
-If no embedding API key is set, RAG uses a **local keyword fallback** (no cloud required for retrieval tests). With an API key, Chroma vector search is used.
+| Variable | Required | Default / Notes |
+|---|---|---|
+| `LLM_API_KEY` or `OPENAI_API_KEY` | Yes for chat | API key for the selected LLM |
+| `LLM_API_BASE` | No | OpenAI-compatible endpoint; can point to a local Ollama endpoint |
+| `LLM_MODEL` | No | Defaults to `gpt-4o-mini` |
+| `EMBEDDING_MODEL` | No | Defaults to `text-embedding-3-small` when using API embeddings |
 
-### Run
+Do not commit API keys. If no embedding API key is configured, the local keyword fallback can be used for retrieval tests.
 
-**Gradio UI (recommended):**
+### 4. Run the Gradio interface
 
 ```bash
 cd src/app
 python ai_chat_bot.py
 ```
 
-**CLI interactive mode:**
+### 5. Run the CLI
+
+Alternatively:
 
 ```bash
 cd src/app
 python multi_agent_service.py
 ```
 
-### Tests
+## Example Requests
+
+- “Inspect the north warehouse roof.”
+- “What is the current drone battery?”
+- “Create an inspection mission for the warehouse.”
+- “What are the return-to-home procedures?”
+- “Is it safe to continue the mission?”
+- “Return the drone to base.”
+- “Analyze the image at path/to/roof.jpg.”
+
+Image analysis is a mock implementation in the local demo; it is not a production vision model.
+
+## Tests
+
+Run the project test suite from the repository root:
 
 ```bash
 pytest tests/ -v
 ```
 
-## Example Queries
-
-- *"Inspect the north warehouse roof."*
-- *"What is the current drone battery?"*
-- *"Create an inspection mission for the warehouse."*
-- *"What are the return-to-home procedures?"*
-- *"Is it safe to continue the mission?"*
-- *"Return the drone to base."*
-- *"Analyze the image at path/to/roof.jpg"* (mock vision)
-
 ## Limitations
 
-- **No real drone control** — all tools are in-memory simulation
-- **Mock vision** — `vision.py` uses filename heuristics, not a real VLM
-- **LLM required** — agent routing and responses need an external LLM API
-- **In-memory checkpoints** — conversation state is not persisted across process restarts (session JSON persists mission state only)
-- **Single drone** — one simulated drone per session
+- No real drone or hardware control; operational tools are simulated.
+- The local vision module uses filename heuristics rather than a real vision-language model.
+- Agent routing and natural-language responses require an external LLM API.
+- Conversation checkpoints are in memory and do not persist across process restarts.
+- The current simulation supports one drone per session.
 
-## Technologies
+## Acknowledgement and License
 
-- [LangGraph](https://www.langchain.com/langgraph) — multi-agent orchestration
-- [LangChain](https://www.langchain.com/) — tools, embeddings, document loading
-- [Chroma](https://www.trychroma.com/) — local vector store
-- [Gradio](https://www.gradio.app/) — operator chat UI
-- OpenAI-compatible LLM APIs
+The multi-agent orchestration pattern was initially adapted from Microsoft's [Azure Cosmos DB LangGraph multi-agent sample](https://github.com/AzureCosmosDB/multi-agent-langgraph), licensed under MIT. AeroMind adapts that pattern for simulated inspection workflows, local RAG and safety validation.
 
-## License
+See the repository's [LICENSE.md](LICENSE.md) for the applicable license and attribution.
 
-See [LICENSE.md](LICENSE.md) (MIT License, Copyright Microsoft Corporation).
+## Future Work
+
+- Replace mock vision with a configured vision-language model
+- Add persistent checkpoint storage
+- Expand scenario coverage and automated safety tests
+- Introduce explicit telemetry interfaces for future hardware integration
+
+---
+
+<div align="center">
+
+**AeroMind — Coordinating specialised agents for safer inspection workflows.**
+
+</div>
