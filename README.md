@@ -18,6 +18,10 @@ AeroMind demonstrates how an operator request can be routed through specialised 
 
 ## Architecture
 
+<p align="center">
+  <img src="assets/workflow-overview.svg" alt="AEROMIND · MULTI-AGENT INSPECTION — workflow diagram" width="100%">
+</p>
+
 ```mermaid
 flowchart TD
   U[Operator request] --> R[Mission router]
