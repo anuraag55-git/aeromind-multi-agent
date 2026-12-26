@@ -1,208 +1,191 @@
-![Project banner](assets/project-banner.svg)
+![AeroMind project banner](assets/project-banner.svg)
 
-<div align="center">
+# AeroMind — Multi-Agent Inspection Workflow
 
-# AeroMind
-### Multi-Agent Autonomous Inspection Intelligence
+**A LangGraph-based assistant for simulated drone and site-inspection scenarios, combining specialist agents, local knowledge retrieval and rule-based safety checks.**
 
-**A simulated drone/site-inspection assistant built with LangGraph and local Retrieval-Augmented Generation (RAG).**
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-2563EB)
+![LangChain](https://img.shields.io/badge/LangChain-RAG-1C3C3C)
+![Chroma](https://img.shields.io/badge/Chroma-Vector%20Store-6A5ACD)
+![Gradio](https://img.shields.io/badge/Gradio-Interface-F97316)
 
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-2563EB?style=for-the-badge)
-![LangChain](https://img.shields.io/badge/LangChain-RAG-1C3C3C?style=for-the-badge)
-![Chroma](https://img.shields.io/badge/Chroma-Vector%20Store-6A5ACD?style=for-the-badge)
-![Gradio](https://img.shields.io/badge/Gradio-UI-F97316?style=for-the-badge)
-
-</div>
-
-> **Simulation disclaimer:** AeroMind does not control real drones or hardware. Drone status, locations, missions, waypoints and operational actions are simulated.
-
-## Demo Preview
-
-The following recordings are committed demo outputs from the repository. They demonstrate the interactive chatbot and CLI workflows; drone operations shown in the demo are simulated.
-
-### Chat interface
-
-![AeroMind chatbot demo](media/demo-chatbot.gif)
-
-### Command-line workflow
-
-![AeroMind CLI demo](media/demo-cli.gif)
+> **Simulation boundary:** This repository does not connect to or control a physical drone. Drone state, location, battery, missions, image capture and return-to-home actions are simulated. The image analyser is a filename-based mock, not a vision model.
 
 ## Overview
 
-AeroMind is a portfolio project demonstrating how specialised AI agents can collaborate on inspection workflows. LangGraph routes an operator's request to agents responsible for knowledge retrieval, visual analysis, mission simulation and safety validation.
-
-The system combines multi-agent orchestration with a local RAG pipeline over inspection and safety documents.
+AeroMind demonstrates how an operator request can be routed through specialised agents for inspection knowledge, image-analysis demonstrations, mission operations and safety validation. A LangGraph workflow coordinates the agents and their tools; a local knowledge base supplies procedural context.
 
 ## Architecture
 
+<p align="center">
+  <img src="assets/workflow-overview.svg" alt="AEROMIND · MULTI-AGENT INSPECTION — workflow diagram" width="100%">
+</p>
+
 ```mermaid
 flowchart TD
-    U[Operator request] --> R[Mission Router]
-    R --> K[Knowledge Agent]
-    R --> V[Vision Agent]
-    R --> M[Mission Agent]
-    R --> S[Safety Agent]
-    K --> DB[(Chroma / RAG)]
-    V --> MOCK[Mock image analyser]
-    M --> SIM[Simulated drone tools]
-    S --> CHECK[Safety validation]
-    K --> OUT[Final response]
-    V --> OUT
-    M --> OUT
-    S --> OUT
+  U[Operator request] --> R[Mission router]
+  R --> K[Knowledge agent]
+  R --> V[Vision agent]
+  R --> M[Mission agent]
+  R --> S[Safety agent]
+  K --> KB[Knowledge retrieval]
+  KB --> CH[(Chroma when embeddings configured)]
+  KB --> KW[Keyword fallback]
+  V --> MOCK[Filename-based mock analyser]
+  M --> SIM[Simulated drone tools]
+  S --> RULES[Battery and waypoint checks]
+  K --> O[Response]
+  V --> O
+  M --> O
+  S --> O
+  O --> H[Operator]
 ```
 
-## Specialist Agents
+### Specialist agents and tools
 
-| Agent | Responsibility |
+| Component | Implemented responsibility |
 |---|---|
-| Mission Router | Classifies the request and hands it to a specialist |
-| Knowledge Agent | Retrieves inspection and safety guidance through RAG |
-| Vision Agent | Performs mock image analysis in the local demo |
-| Mission Agent | Uses simulated drone status, mission and waypoint tools |
-| Safety Agent | Checks proposed operations, battery thresholds and approval requirements |
+| Mission router | Routes requests to a specialist using LangGraph transfer tools |
+| Knowledge agent | Searches inspection, battery, obstacle, return-to-home and approval guidance |
+| Vision agent | Calls the mock image analyser and can invoke simulated image capture |
+| Mission agent | Reads simulated status, battery and location; creates missions, adds waypoints, captures images, aborts and initiates simulated return-to-home |
+| Safety agent | Validates proposed actions and applies battery / altitude rules |
+| Human node | Uses LangGraph interrupts to pause for operator input or approval |
 
-## RAG Pipeline
+### Safety rules in the simulator
 
-```mermaid
-flowchart LR
-    A[Inspection and safety documents] --> B[Text chunking]
-    B --> C[Embeddings]
-    C --> D[(Chroma vector store)]
-    D --> E[Similarity retrieval]
-    E --> F[Context for Knowledge Agent]
-```
+- Critical battery is below **15%**; forward mission actions are rejected and return-to-home is recommended.
+- The simulator's low-battery threshold is **25%**.
+- The minimum battery for mission creation is **30%**.
+- Waypoints below **15 metres** require operator approval.
+- These are prototype rules, not certified aviation controls.
 
-The knowledge collection covers inspection procedures, battery safety, return-to-home (RTH), obstacle handling and operator approval. When an embedding API key is unavailable, the project can use its local keyword fallback for retrieval tests.
+## Knowledge retrieval
 
-## Simulated Drone Tools
+Markdown procedures in `src/app/data/knowledge/` are chunked with `RecursiveCharacterTextSplitter` (400-character chunks with 80-character overlap). When an API key is configured, the implementation creates a Chroma collection using the configured OpenAI-compatible embedding endpoint. Without an API key, it uses a local keyword-scoring fallback. The fallback is useful for deterministic local tests but is not semantic vector search.
 
-| Tool | Purpose |
-|---|---|
-| `get_drone_status` | Read simulated drone and mission state |
-| `get_battery_level` | Read simulated battery status |
-| `get_drone_location` | Read simulated site/location |
-| `search_inspection_knowledge` | Retrieve relevant RAG content |
-| `create_inspection_mission` | Create a simulated inspection mission |
-| `set_waypoint` | Add a simulated mission waypoint |
-| `capture_inspection_image` | Simulate image capture |
-| `initiate_return_to_home` | Simulate return-to-home |
-| `abort_mission` | Abort a simulated mission |
-| `alert_operator` | Issue an operator alert |
+## Interfaces and execution
 
-## Safety Design
-
-- Critical battery below 15%: mission actions are rejected and return-to-home is recommended.
-- Low battery below 25%: new missions are blocked or require operator approval.
-- Low-altitude waypoints below 15 metres: operator approval is required through LangGraph interrupt handling.
-- The Safety Agent validates proposed actions before higher-risk operations.
-
-These rules apply to the simulated environment and should not be interpreted as certified aviation safety controls.
-
-## Memory and State
-
-- LangGraph `MemorySaver` checkpoints conversation state by `thread_id`.
-- A session store at `src/app/data/sessions.json` tracks simulated drone and mission state.
-- The documented in-memory checkpoint state does not persist across process restarts; session JSON is used for mission state.
-
-## Getting Started
+The repository provides a Gradio chat interface and an interactive command-line workflow.
 
 ### Prerequisites
 
-- Python 3.10 or later
+- Python 3.10+
 - pip
-- An OpenAI-compatible LLM API key for chat and agent routing
-- Optional embedding API access; local keyword fallback is available for retrieval tests
+- An OpenAI-compatible chat-model endpoint and API key for agent responses
+- Optional embedding endpoint credentials for Chroma-backed retrieval
 
-### 1. Clone
+### Setup
 
 ```bash
 git clone https://github.com/anuraag55-git/aeromind-multi-agent.git
 cd aeromind-multi-agent
+python -m venv .venv
 ```
 
-### 2. Install dependencies
+Activate the environment:
+
+```powershell
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+```
+
+```bash
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Install the dependencies:
 
 ```bash
 pip install -r src/app/requirements.txt
 ```
 
-### 3. Configure environment variables
+Set environment variables in your shell (or a local, untracked `.env` file):
 
-Set the variables required by your selected LLM provider:
+| Variable | Purpose |
+|---|---|
+| `LLM_API_KEY` or `OPENAI_API_KEY` | API key for the chat model; required for live agent responses |
+| `LLM_API_BASE` | Optional OpenAI-compatible API base URL, including a local Ollama-compatible endpoint |
+| `LLM_MODEL` | Chat model; defaults to `gpt-4o-mini` |
+| `EMBEDDING_MODEL` | Embedding model; defaults to `text-embedding-3-small` |
 
-| Variable | Required | Default / Notes |
-|---|---|---|
-| `LLM_API_KEY` or `OPENAI_API_KEY` | Yes for chat | API key for the selected LLM |
-| `LLM_API_BASE` | No | OpenAI-compatible endpoint; can point to a local Ollama endpoint |
-| `LLM_MODEL` | No | Defaults to `gpt-4o-mini` |
-| `EMBEDDING_MODEL` | No | Defaults to `text-embedding-3-small` when using API embeddings |
+Do not commit credentials. Chat model access and embedding access are separate concerns; the code falls back to keyword retrieval when no embedding key is present.
 
-Do not commit API keys. If no embedding API key is configured, the local keyword fallback can be used for retrieval tests.
-
-### 4. Run the Gradio interface
+### Run the Gradio interface
 
 ```bash
 cd src/app
 python ai_chat_bot.py
 ```
 
-### 5. Run the CLI
+### Run the CLI
 
-Alternatively:
+From the repository root:
 
 ```bash
 cd src/app
 python multi_agent_service.py
 ```
 
-## Example Requests
+Example prompts:
 
-- “Inspect the north warehouse roof.”
-- “What is the current drone battery?”
-- “Create an inspection mission for the warehouse.”
-- “What are the return-to-home procedures?”
-- “Is it safe to continue the mission?”
-- “Return the drone to base.”
-- “Analyze the image at path/to/roof.jpg.”
+- `What are the return-to-home procedures?`
+- `What is the current simulated battery level?`
+- `Create an inspection mission for the north warehouse.`
+- `Is a 10-metre waypoint safe?`
+- `Return the simulated drone to base.`
 
-Image analysis is a mock implementation in the local demo; it is not a production vision model.
+## Repository map
 
-## Tests
+```text
+.
+├── src/app/
+│   ├── ai_chat_bot.py          # Gradio chat interface
+│   ├── multi_agent_service.py  # LangGraph agents, routing and tools
+│   ├── drone_simulator.py      # Simulated state and operations
+│   ├── knowledge_base.py       # Chunking, retrieval and Chroma integration
+│   ├── vision.py               # Mock image analysis
+│   └── data/knowledge/         # Inspection and safety documents
+├── tests/                      # Routing, RAG, mission and safety tests
+├── assets/                     # Project banner
+└── LICENSE.md
+```
 
-Run the project test suite from the repository root:
+## Tests and verification
+
+The repository includes tests for graph nodes and routing, knowledge documents and retrieval, mission lifecycle, battery validation and unsafe waypoint rejection.
+
+Run them from the repository root:
 
 ```bash
+pip install -r src/app/requirements.txt
 pytest tests/ -v
 ```
 
-## Limitations
+**Execution status:** This documentation update was based on source and test inspection. The test suite was not executed in the connected GitHub environment; no new pass count is claimed.
 
-- No real drone or hardware control; operational tools are simulated.
-- The local vision module uses filename heuristics rather than a real vision-language model.
-- Agent routing and natural-language responses require an external LLM API.
-- Conversation checkpoints are in memory and do not persist across process restarts.
-- The current simulation supports one drone per session.
+## Known limitations
 
-## Acknowledgement and License
+- Drone operations and telemetry are simulated and do not control hardware.
+- The vision implementation checks file existence and image extension, then selects mock findings using filename keywords.
+- Live chat requires an external model endpoint.
+- Chroma embeddings require a configured compatible embedding endpoint; keyword fallback is lexical.
+- LangGraph checkpoints use `MemorySaver` and are in-memory. The simulator separately writes session state to `src/app/data/sessions.json`.
+- The simulator is a single-drone prototype; it is not an operational flight system.
 
-The multi-agent orchestration pattern was initially adapted from Microsoft's [Azure Cosmos DB LangGraph multi-agent sample](https://github.com/AzureCosmosDB/multi-agent-langgraph), licensed under MIT. AeroMind adapts that pattern for simulated inspection workflows, local RAG and safety validation.
+## Future improvements
 
-See the repository's [LICENSE.md](LICENSE.md) for the applicable license and attribution.
+- Replace the mock analyser with a validated vision model and explicit image-grounding tests.
+- Add persistent LangGraph checkpoint storage.
+- Expand scenario, failure-mode and multi-session tests.
+- Separate simulator interfaces from a future hardware adapter and add independent safety certification before any real-world use.
 
-## Future Work
+## Author
 
-- Replace mock vision with a configured vision-language model
-- Add persistent checkpoint storage
-- Expand scenario coverage and automated safety tests
-- Introduce explicit telemetry interfaces for future hardware integration
+**Popuri Anuraag** · [GitHub](https://github.com/anuraag55-git)
 
 ---
 
-<div align="center">
-
-**AeroMind — Coordinating specialised agents for safer inspection workflows.**
-
-</div>
+*Built to explore agent orchestration, retrieval and safety-aware workflow design — with simulation boundaries stated explicitly.*
