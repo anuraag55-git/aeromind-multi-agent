@@ -15,6 +15,18 @@
 
 > **Simulation disclaimer:** AeroMind does not control real drones or hardware. Drone status, locations, missions, waypoints and operational actions are simulated.
 
+## Demo Preview
+
+The following recordings are committed demo outputs from the repository. They demonstrate the interactive chatbot and CLI workflows; drone operations shown in the demo are simulated.
+
+### Chat interface
+
+![AeroMind chatbot demo](media/demo-chatbot.gif)
+
+### Command-line workflow
+
+![AeroMind CLI demo](media/demo-cli.gif)
+
 ## Overview
 
 AeroMind is a portfolio project demonstrating how specialised AI agents can collaborate on inspection workflows. LangGraph routes an operator's request to agents responsible for knowledge retrieval, visual analysis, mission simulation and safety validation.
